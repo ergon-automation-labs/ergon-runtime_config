@@ -68,14 +68,8 @@ init:
 deps:
 	$(MIX) deps.get
 
-compile:
-	@LOG_FILE="/tmp/compile-config-$$(date +%s).log"; \
-	echo "Compiling config and logging to $$LOG_FILE..."; \
-	set -o pipefail; \
-	$(MIX) compile 2>&1 | tee "$$LOG_FILE"; \
-	rc=$$?; \
-	echo "✓ Compilation log: $$LOG_FILE"; \
-	exit $$rc
+_compile-impl:
+	$(MIX) compile
 
 test:
 	$(MIX) test
@@ -140,19 +134,11 @@ push-and-publish:
 logs:
 	@$(SCRIPTS_DIRECTORY)/tail_bot_log.sh
 
-bump-version:
-	@if [ -z "$(BUMP)" ]; then echo "Usage: make bump-version BUMP=major|minor|patch"; exit 1; fi
-	@OLD=$$(grep 'version:' mix.exs | head -1 | sed -E 's/.*version: "([^"]+)".*/\1/'); \
-	bash $(SCRIPTS_DIRECTORY)/bump_version.sh mix.exs $(BUMP) > /dev/null; \
-	NEW=$$(grep 'version:' mix.exs | head -1 | sed -E 's/.*version: "([^"]+)".*/\1/'); \
-	echo "✓ Bumped: $$OLD → $$NEW"
-
-push: test compile credo
-	@echo "✅ All validations passed"
-	@echo "$$(date +%s)" > .push-validated
-	@echo "✓ Proof-of-validation created"
-	@$(MAKE) git-push
-
-
-git-push:
-	@LOG="/tmp/git-push-$$(date +%s).log"; if git push origin main > "$$LOG" 2>&1; then tail -3 "$$LOG"; else cat "$$LOG"; echo "✗ Push failed — log: $$LOG"; exit 1; fi
+# Shared targets (push, credo, pre-push-cleanup, bump-version, git-push, compile).
+# Defined once in bot_army_infra so they cannot drift per repo.
+BOT_ARMY_COMMON_MK := $(abspath $(CURDIR)/../bot_army_infra/make/common.mk)
+ifeq ($(wildcard $(BOT_ARMY_COMMON_MK)),)
+$(warning bot_army_infra not found at $(BOT_ARMY_COMMON_MK) - shared targets unavailable)
+else
+include $(BOT_ARMY_COMMON_MK)
+endif
