@@ -6,6 +6,7 @@ PORTABLE_MK := $(SCRIPTS_DIRECTORY)/portable.mk
 ifneq ($(wildcard $(PORTABLE_MK)),)
 include $(PORTABLE_MK)
 else ifeq ($(strip $(MIX)),)
+HELP_TITLE := Runtime Config Bot
 $(error mix: no portable resolver at $(PORTABLE_MK) and no MIX set — run `make install-helpers` in the elixir_bots monorepo, or pass MIX=/path/to/mix)
 else
 $(warning no portable resolver at $(PORTABLE_MK) — using MIX=$(MIX) as-is; run `make install-helpers` for portable resolution)
@@ -13,37 +14,9 @@ endif
 
 .PHONY: setup help deps test credo dialyzer coverage check format clean release publish-release setup-hooks setup-db reset-db logs push-and-publish bump-version
 
-help:
-	@echo "Runtime Config Bot"
-	@echo ""
-	@echo "Setup commands:"
-	@echo "  make setup           - Set up project (deps.get + install git hooks + setup database)"
-	@echo "  make setup-hooks     - Install git hooks for pre-push validation"
-	@echo "  make setup-db        - Create and migrate test database (required for testing)"
-	@echo "  make reset-db        - Drop and recreate test database (useful for troubleshooting)"
-	@echo ""
-	@echo "Development commands:"
-	@echo "  make test            - Run all tests"
-	@echo "  make credo           - Run linter"
-	@echo "  make dialyzer        - Run static analysis"
-	@echo "  make coverage        - Run tests with coverage"
-	@echo "  make check           - Run all checks (test, credo, dialyzer)"
-	@echo "  make format          - Format Elixir code"
-	@echo "  make clean           - Clean build artifacts"
-	@echo ""
-	@echo "Operations (deployed server logs):"
-	@echo "  make logs            - Tail server log with grc (auto-detected by repo name; make -C .. install-grc)"
-	@echo ""
-	@echo "Release commands:"
-	@echo "  make release         - Build OTP release locally"
-	@echo "  make publish-release - Build, package, and publish to GitHub"
-	@echo ""
-	@echo "Normal workflow:"
-	@echo "  git push             - Fast compile+test validation"
-	@echo "  make push-and-publish - Push then publish release asset"
-	@echo ""
 
-setup: init deps setup-hooks
+##@ Setup commands
+setup: init deps setup-hooks ## Set up project (deps.get + install git hooks + setup database)
 	@echo "✓ Setup complete!"
 	@echo ""
 	@echo "Next steps:"
@@ -52,14 +25,14 @@ setup: init deps setup-hooks
 	@echo "  3. Start developing!"
 	@echo ""
 
-setup-hooks:
+setup-hooks: ## Install git hooks for pre-push validation
 	@git config core.hooksPath git-hooks
 	@echo "✓ Git hooks installed (core.hooksPath = git-hooks)"
 
-setup-db:
+setup-db: ## Create and migrate test database (required for testing)
 	@echo "This bot has no database (ETS in memory). Nothing to do."
 
-reset-db:
+reset-db: ## Drop and recreate test database (useful for troubleshooting)
 	@echo "This bot has no database (ETS in memory). Nothing to do."
 
 init:
@@ -71,29 +44,31 @@ deps:
 _compile-impl:
 	$(MIX) compile
 
-test:
+##@ Development commands
+test: ## Run all tests
 	$(MIX) test
 
-credo:
+credo: ## Run linter
 	$(MIX) credo --only warning
 
-dialyzer: deps
+dialyzer: deps ## Run static analysis
 	$(MIX) dialyzer
 
-coverage:
+coverage: ## Run tests with coverage
 	$(MIX) coveralls
 
-check: test credo
+check: test credo ## Run all checks (test, credo, dialyzer)
 	@echo "All checks passed!"
 
-format:
+format: ## Format Elixir code
 	$(MIX) format
 
-clean:
+clean: ## Clean build artifacts
 	$(MIX) clean
 	rm -rf _build cover
 
-release: check
+##@ Release commands
+release: check ## Build OTP release locally
 	@echo "==============================================="
 	@echo "Building OTP release"
 	@echo "==============================================="
@@ -104,7 +79,7 @@ release: check
 	@echo "Location: _build/prod/rel/runtime_config_bot/"
 	@echo ""
 
-publish-release: release
+publish-release: release ## Build, package, and publish to GitHub
 	@echo "==============================================="
 	@echo "Publishing release to GitHub"
 	@echo "==============================================="
@@ -128,10 +103,12 @@ publish-release: release
 		--draft=false
 
 	@$(MAKE) publish-deploy-event TARGET=air
-push-and-publish:
+##@ Normal workflow
+push-and-publish: ## Push then publish release asset
 	@git push && $(MAKE) publish-release
 
-logs:
+##@ Operations (deployed server logs)
+logs: ## Tail server log with grc (auto-detected by repo name; make -C .. install-grc)
 	@$(SCRIPTS_DIRECTORY)/tail_bot_log.sh
 
 # Shared targets (push, credo, pre-push-cleanup, bump-version, git-push, compile).
